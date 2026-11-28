@@ -1,0 +1,16 @@
+{
+  "name": "scrutalis-vote-crypto",
+  "version": "1.0.0",
+  "description": "Chiffrement du bulletin exécuté dans le navigateur du votant Scrutalis (CNIL 3-05)",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@noble/hashes": "2.4.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "check": "tsc --noEmit"
+  }
+}
