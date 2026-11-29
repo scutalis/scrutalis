@@ -1,5 +1,6 @@
 import { G as GENERATOR, P, P_BYTE_LENGTH, Q, Q_BYTE_LENGTH } from './electionGuardParams'
-import { mod, modPow, toFixedBytes } from './bigIntUtil'
+import { mod, modPow, secretModPow, toFixedBytes } from './bigIntUtil'
+import { randomBytes } from './entropy'
 
 /** An element of Z_p (the 4096-bit modulus group). Mirrors the backend's `ElementModP`. */
 export class ElementModP {
@@ -14,8 +15,17 @@ export class ElementModP {
     return toFixedBytes(this.value, P_BYTE_LENGTH)
   }
 
+  /** `this^exponent` for a PUBLIC exponent (proof checks): fast, its timing follows the exponent. */
   powP(exponent: ElementModQ): ElementModP {
     return new ElementModP(modPow(this.value, exponent.value, P))
+  }
+
+  /**
+   * `this^exponent` for a SECRET exponent — nonce, coefficient, share: blinded fixed-window ladder
+   * ([secretModPow]). `this` must belong to the order-Q subgroup (g, the scrutin key, a pad).
+   */
+  powSecret(exponent: ElementModQ): ElementModP {
+    return new ElementModP(secretModPow(this.value, exponent.value, P, Q))
   }
 
   /** Verification that this element is a valid member of the order-Q subgroup (spec 3.1.2). */
@@ -79,11 +89,11 @@ export class ElementModQ {
    * Cryptographically random element of Z_q, optionally excluding [0, minimum). Rejection
    * sampling, not `% Q` — mirrors the backend's `ElementModQ.random` (security-audit finding,
    * 2026-08-03): a naive mod is slightly biased since Q is a 256-bit prime very close to 2^256.
+   * Bytes from [randomBytes]: Web Crypto mixed with the server's randomness (décision du 2026-11-29).
    */
   static random(minimum = 0): ElementModQ {
     while (true) {
-      const bytes = new Uint8Array(Q_BYTE_LENGTH)
-      crypto.getRandomValues(bytes)
+      const bytes = randomBytes(Q_BYTE_LENGTH)
       let candidate = 0n
       for (const b of bytes) candidate = (candidate << 8n) | BigInt(b)
       if (candidate >= Q) continue
@@ -92,8 +102,14 @@ export class ElementModQ {
   }
 }
 
+/** `g^exponent` for a PUBLIC exponent (proof checks). */
 export function gPowP(exponent: ElementModQ): ElementModP {
   return ElementModP.G.powP(exponent)
+}
+
+/** `g^exponent` for a SECRET exponent — see [ElementModP.powSecret]. */
+export function gPowSecret(exponent: ElementModQ): ElementModP {
+  return ElementModP.G.powSecret(exponent)
 }
 
 export function elementModQFromHex(hex: string): ElementModQ {

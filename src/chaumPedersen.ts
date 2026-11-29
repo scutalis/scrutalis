@@ -1,4 +1,4 @@
-import { ElementModP, ElementModQ, elementModQToHex, gPowP } from './group'
+import { ElementModP, ElementModQ, elementModQToHex, gPowP, gPowSecret } from './group'
 import { bytesToElementModQ, hashFunction } from './hash'
 import type { ElGamalCiphertext } from './elgamal'
 import { Nonces } from './nonces'
@@ -55,11 +55,11 @@ export function makeChaumPedersenProof(
 
   const { pad: alpha, data: beta } = ciphertext
 
-  const aList = randomU.map(u => gPowP(u))
+  const aList = randomU.map(u => gPowSecret(u))
   const bList = randomU.map((u, j) => {
-    if (j === vote) return publicKey.powP(u)
+    if (j === vote) return publicKey.powSecret(u)
     const diff = vote >= j ? ElementModQ.fromNumber(vote - j) : ElementModQ.fromNumber(j - vote).negate()
-    return publicKey.powP(diff.times(randomC[j]).plus(u))
+    return publicKey.powSecret(diff.times(randomC[j]).plus(u))
   })
   const abList = aList.flatMap((a, i) => [a, bList[i]])
 

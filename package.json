@@ -8,9 +8,13 @@
     "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "tsx": "4.23.15",
+    "@types/node": "^24.19.2"
   },
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "verify": "tsx cli/verify.ts",
+    "recount": "tsx cli/recount.ts"
   }
 }

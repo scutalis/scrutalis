@@ -3,7 +3,15 @@ import { proofToJson, makeChaumPedersenProof, AGGREGATE_RANGE_PROOF_SEPARATOR } 
 import type { ChaumPedersenProofJson } from './chaumPedersen'
 import { addCiphertexts, encrypt } from './elgamal'
 import type { ElGamalCiphertext } from './elgamal'
-import { ElementModQ, elementModPFromHex, elementModPToHex } from './group'
+import { ElementModQ, elementModPFromHex, elementModPToHex, elementModQToHex } from './group'
+
+/** La clé publique du scrutin n'est pas dans le sous-groupe d'ordre Q : rien n'est chiffré avec elle. */
+export class InvalidScrutinKeyError extends Error {
+  constructor() {
+    super('scrutin key is not in the order-Q subgroup')
+    this.name = 'InvalidScrutinKeyError'
+  }
+}
 
 export interface EncryptedAnswer {
   answerId: string
@@ -20,6 +28,18 @@ export interface QuestionSelectionProof {
 export interface EncryptedBallot {
   answers: EncryptedAnswer[]
   questionProofs: QuestionSelectionProof[]
+}
+
+/** L'aléa d'un chiffré : gardé en mémoire jusqu'au dépôt (puis oublié) ou à la vérification (puis révélé). */
+export interface AnswerNonce {
+  answerId: string
+  nonce: string
+}
+
+/** Un bulletin chiffré et ses aléas, que seul [encryptBallotWithNonces] rend (défi de Benaloh). */
+export interface SealedBallot {
+  ballot: EncryptedBallot
+  nonces: AnswerNonce[]
 }
 
 export interface QuestionSelections {
@@ -40,15 +60,23 @@ export interface QuestionSelections {
  * See `com.ballot.evoting.service.EncryptedBallotService` on the backend, which verifies both
  * kinds of proof, never sees a plaintext choice.
  */
-export function encryptBallot(
-  questions: QuestionSelections[],
-  jointPublicKeyHex: string,
-  extendedBaseHashHex: string
-): EncryptedBallot {
+export function encryptBallot(questions: QuestionSelections[], jointPublicKeyHex: string, extendedBaseHashHex: string): EncryptedBallot {
+  return encryptBallotWithNonces(questions, jointPublicKeyHex, extendedBaseHashHex).ballot
+}
+
+/**
+ * [encryptBallot], en gardant l'aléa de chaque chiffré (défi de Benaloh, décision du 2026-11-29) : le votant peut
+ * vérifier ce bulletin avant de le déposer. Les aléas révélés, il est annulé et un nouveau est chiffré, avec de nouveaux
+ * aléas ; ceux du bulletin déposé ne quittent jamais le navigateur (absence de reçu, ANSSI R30).
+ */
+export function encryptBallotWithNonces(questions: QuestionSelections[], jointPublicKeyHex: string, extendedBaseHashHex: string): SealedBallot {
   const publicKey = elementModPFromHex(jointPublicKeyHex)
+  // La clé du scrutin est un produit d'engagements g^a : hors du sous-groupe d'ordre Q, elle est fausse.
+  if (!publicKey.isValidResidue()) throw new InvalidScrutinKeyError()
   const extendedBaseHash = hexToBytes(extendedBaseHashHex)
 
   const answers: EncryptedAnswer[] = []
+  const nonces: AnswerNonce[] = []
   const questionProofs: QuestionSelectionProof[] = []
 
   for (const question of questions) {
@@ -67,6 +95,7 @@ export function encryptBallot(
         data: elementModPToHex(ciphertext.data),
         proof: proofToJson(proof),
       })
+      nonces.push({ answerId, nonce: elementModQToHex(nonce) })
 
       aggregateCiphertext = aggregateCiphertext ? addCiphertexts(aggregateCiphertext, ciphertext) : ciphertext
       aggregateNonce = aggregateNonce.plus(nonce)
@@ -87,5 +116,5 @@ export function encryptBallot(
     }
   }
 
-  return { answers, questionProofs }
+  return { ballot: { answers, questionProofs }, nonces }
 }

@@ -1,4 +1,4 @@
-import { ElementModP, ElementModQ, gPowP } from './group'
+import { ElementModP, ElementModQ, gPowSecret } from './group'
 
 /**
  * "Exponential ElGamal" as used by ElectionGuard 2.0 — faithful port of the backend's
@@ -18,8 +18,8 @@ export interface ElGamalCiphertext {
 export function encrypt(plaintext: number, publicKey: ElementModP, nonce: ElementModQ): ElGamalCiphertext {
   if (plaintext < 0) throw new Error('cannot encrypt a negative value')
   if (nonce.isZero()) throw new Error('encryption nonce must not be zero')
-  const pad = gPowP(nonce)
-  const data = publicKey.powP(nonce.plus(ElementModQ.fromNumber(plaintext)))
+  const pad = gPowSecret(nonce)
+  const data = publicKey.powSecret(nonce.plus(ElementModQ.fromNumber(plaintext)))
   return { pad, data }
 }
 
