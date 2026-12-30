@@ -95,18 +95,24 @@ function readChoices(ballot: ChallengedBallot, key: ElementModP): ChallengeVerdi
 }
 
 /**
- * Vérifie le bulletin contesté [ballot]. [expected] : l'empreinte complète lue dans le QR code, ou les 16 caractères
+ * 128 bits de l'empreinte. Avec 64, une page malhonnête pouvait préparer d'avance deux bulletins au même code, l'un juste
+ * et l'autre truqué, montrer le premier à qui vérifie et déposer le second (test d'intrusion du 2026-12-29).
+ */
+export const LOOKUP_LENGTH = 32
+
+/**
+ * Vérifie le bulletin contesté [ballot]. [expected] : l'empreinte complète lue dans le QR code, ou les [LOOKUP_LENGTH] caractères
  * saisis par le votant — les chiffrés reçus doivent avoir cette empreinte.
  */
 export function verifyChallengedBallot(ballot: ChallengedBallot, expected: string): ChallengeVerdict {
   const fingerprint = ballotFingerprintOf(ballot.answers)
   const wanted = expected.toLowerCase()
-  if (fingerprint !== ballot.ballotFingerprint || wanted.length < 16 || !fingerprint.startsWith(wanted)) return { ok: false, failure: 'fingerprint' }
+  if (fingerprint !== ballot.ballotFingerprint || wanted.length < LOOKUP_LENGTH || !fingerprint.startsWith(wanted)) return { ok: false, failure: 'fingerprint' }
   const keyValue = canonical(ballot.jointPublicKey, P)
   const key = keyValue === null ? null : new ElementModP(keyValue)
   if (key?.isValidResidue() !== true) return { ok: false, failure: 'key' }
   return readChoices(ballot, key)
 }
 
-/** Les 16 premiers caractères de l'empreinte, par groupes de 4, tels que le votant les lit et les saisit. */
-export const lookupCodeOf = (fingerprint: string) => (fingerprint.slice(0, 16).toUpperCase().match(/.{1,4}/g) ?? []).join(' ')
+/** Les [LOOKUP_LENGTH] premiers caractères de l'empreinte, par groupes de 4, tels que le votant les lit et les saisit. */
+export const lookupCodeOf = (fingerprint: string) => (fingerprint.slice(0, LOOKUP_LENGTH).toUpperCase().match(/.{1,4}/g) ?? []).join(' ')

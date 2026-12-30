@@ -59,13 +59,13 @@ Le même contrôle, depuis la machine de l'auditeur, sans faire confiance à la 
 
 ```sh
 npm install
-npm run verify -- "7F3A 91C2 0B5E D4A8"
+npm run verify -- "7F3A 91C2 0B5E D4A8 1C6E 90B7 5D2F A384"
 npm run verify -- <empreinte de 64 caractères lue après le # de l'adresse du QR code>
 npm run verify -- <code> --api https://app.scrutalis.pilou.online   # préproduction
 ```
 
 Avec l'empreinte complète, la commande vérifie en plus que le serveur a rendu exactement le bulletin
-dont la page de vote a affiché l'empreinte. Seuls les 16 premiers caractères partent au serveur,
+dont la page de vote a affiché l'empreinte. Seuls les 32 premiers caractères partent au serveur,
 dans l'en-tête `X-Ballot-Code`. Code de sortie : 0 si le bulletin est cohérent (le choix lu est
 affiché), 1 s'il ne l'est pas, 2 si l'appel a échoué. Les aléas étant effacés après 30 minutes, la
 vérification doit être faite dans ce délai.

@@ -4,11 +4,11 @@
  *
  *   npm run verify -- <code> [--api https://app.scrutalis.com]
  *
- * <code> : le code du bulletin affiché par la page de vote après « Vérifier ce bulletin (il sera remplacé) » (16 caractères,
+ * <code> : le code du bulletin affiché par la page de vote après « Vérifier ce bulletin (il sera remplacé) » (32 caractères,
  * espaces permis), ou l'empreinte complète (64 caractères) lue dans l'adresse du QR code, après le #. Avec
  * l'empreinte complète, la vérification contrôle en plus que le serveur a rendu exactement ce bulletin.
  *
- * Seuls les 16 premiers caractères partent au serveur, dans l'en-tête X-Ballot-Code. Rien n'est écrit sur disque.
+ * Seuls les 32 premiers caractères partent au serveur, dans l'en-tête X-Ballot-Code. Rien n'est écrit sur disque.
  * Code de sortie : 0 si le bulletin est cohérent (au votant de comparer le choix lu avec le sien), 1 sinon, 2 si
  * l'appel a échoué.
  */
@@ -34,8 +34,8 @@ function parseArgs(argv: string[]): { expected: string; api: string } {
     args.splice(at, 2)
   }
   const expected = args.join('').replace(/[\s-]/g, '').toLowerCase()
-  if (!/^[0-9a-f]{16}([0-9a-f]{48})?$/.test(expected) || !/^https:\/\/[^/]+$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(api)) {
-    console.error('usage : npm run verify -- <code de 16 caractères ou empreinte de 64> [--api https://app.scrutalis.com]')
+  if (!/^[0-9a-f]{32}([0-9a-f]{32})?$/.test(expected) || !/^https:\/\/[^/]+$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(api)) {
+    console.error('usage : npm run verify -- <code de 32 caractères ou empreinte de 64> [--api https://app.scrutalis.com]')
     process.exit(2)
   }
   return { expected, api }
@@ -43,7 +43,7 @@ function parseArgs(argv: string[]): { expected: string; api: string } {
 
 async function main() {
   const { expected, api } = parseArgs(process.argv.slice(2))
-  const response = await fetch(`${api}/api/vote/challenged-ballot`, { headers: { 'X-Ballot-Code': expected.slice(0, 16), Accept: 'application/json' } })
+  const response = await fetch(`${api}/api/vote/challenged-ballot`, { headers: { 'X-Ballot-Code': expected.slice(0, 32), Accept: 'application/json' } })
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { code?: string; message?: string }
     console.error(`Le serveur a répondu ${response.status}${body.code ? ` (${body.code})` : ''}${body.message ? ` : ${body.message}` : ''}`)
